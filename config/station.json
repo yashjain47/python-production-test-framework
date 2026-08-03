@@ -1,17 +1,10 @@
 {
     "station_id": "ST-01",
     "station_name": "Production Station",
-    
     "line_name": "Line 1",
-    
-    "dut_count" : 4,
-    "execution_mode" : "PARALLEL",
-
     "target_cycle_time": 45,
-
     "operator_login_required": true,
     "allow_offline_mode": false,
-    
     "statistics_date": "2026-07-20",
     "pass": 1,
     "fail": 2,

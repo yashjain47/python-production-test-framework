@@ -7,7 +7,6 @@ from backend.thread_manager import thread_manager
 from backend.workers.test_worker import TestWorker
 from backend.execution.executor import Executor
 from backend.execution.runtime.runtime_context import RuntimeContext
-from backend.station.station_manager import StationManager
 
 
 class TestManager:
@@ -16,8 +15,7 @@ class TestManager:
 
         # Create Executor
         self.runtime = RuntimeContext()
-        self.station_manager = StationManager(self.station)
-
+        self.executor = Executor(self.runtime)
 
         # Worker reference
         self.worker = None
@@ -40,13 +38,13 @@ class TestManager:
 
         instrument_manager.connect_all()
 
-        log("INFO", "Starting Test")
-        log("INFO", "All instruments connected")
+        log("INFO",  "Starting Test")
+        log("INFO",  "All instruments connected")
 
         state_machine.change_state(AppState.RUNNING)
 
         # Create Worker
-        self.worker = TestWorker(self.station_manager)
+        self.worker = TestWorker(self.executor)
 
         # Connect Worker Signals BEFORE starting thread
         self.worker.progress.connect(signals.progress.emit)
@@ -68,12 +66,12 @@ class TestManager:
 
             if state_machine.current_state == AppState.RUNNING:
                 signals.status.emit("PAUSED")
-                self.station_manager.pause_slot(1)
+                self.executor.pause()
                 state_machine.change_state(AppState.PAUSED)
 
             elif state_machine.current_state == AppState.PAUSED:
                 signals.status.emit("RUNNING")
-                self.station_manager.resume_slot(1)
+                self.executor.resume()
                 state_machine.change_state(AppState.RUNNING)
 
         finally:

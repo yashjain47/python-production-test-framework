@@ -10,6 +10,7 @@ from backend.report.report_manager import report_manager
 from backend.config.config_manager import config_manager
 from backend.models.instruments import InstrumentType
 from backend.execution.plan_loader import PlanLoader
+from backend.execution.test_context import test_context
 from backend.execution.step_discovery import StepDiscovery
 from backend.execution.execution_engine import ExecutionEngine
 from backend.execution.validation_manager import ValidationManager
@@ -23,11 +24,10 @@ logger = get_logger(__name__)
 
 class Executor:
 
-    def __init__(self, runtime, context, slot):
+    def __init__(self, runtime):
 
         self.runtime = runtime
-        self.context = context
-        self.slot = slot
+        self.context = test_context
 
         self._running = False
 
@@ -70,8 +70,6 @@ class Executor:
 
             self._running = True
             self.context.executor = self
-            self.context.slot = self.slot
-
             self.runtime.start()
             signals.final_status.emit("RUNNING")
 
@@ -82,14 +80,14 @@ class Executor:
                 if not status:
                     signals.status.emit("FAIL")
                     signals.final_status.emit("FAIL")
-                    signals.test_finished.emit({"slot": self.slot.slot_id, "result": "FAIL",})
+                    signals.test_finished.emit({"result": "FAIL"})
                     log("ERROR", "PRE APIS FAILED")
                     raise
 
 
-            logger.info(f"[DUT {self.slot.slot_id}] Execution Started")
+            logger.info("Execution Started")
 
-            signals.test_started.emit(self.slot.slot_id)
+            signals.test_started.emit()
             signals.test_plan_loaded.emit(self.steps)
 
             total_steps = len(self.steps)
@@ -101,10 +99,9 @@ class Executor:
                     break
 
                 self.runtime.current_step = step.name
-                signals.current_step.emit({"slot": self.slot.slot_id, "step": step.name, })
-
+                signals.current_step.emit(step.name)
                 signals.status.emit("RUNNING")
-                logger.info(f"[DUT {self.slot.slot_id}] Running {step.name}")
+                logger.info(f"Running {step.name}")
 
                 function = StepDiscovery.load(step.name)
                 if function is None:
@@ -150,11 +147,9 @@ class Executor:
 
                 progress = int(((index + 1) / total_steps) * 100)
 
-                signals.progress.emit({"slot": self.slot.slot_id, "progress": progress,})
-                signals.status.emit({"slot": self.slot.slot_id, "status": result.test_result,})
-
+                signals.progress.emit(progress)
                 signals.current_progress.emit(index+1, total_steps)
-
+                signals.status.emit(result.test_result)
 
                 if result.test_result == "PASS":
                     log("PASS", f"{step.name} : {result.test_result}")
@@ -185,20 +180,20 @@ class Executor:
                     break
 
 
-            logger.info(f"[DUT {self.slot.slot_id}] Execution Finished")
+            logger.info("Execution Finished")
 
             if self.runtime.overall_result:
                 section("PASS")
                 pass_ = 1
                 signals.final_status.emit("PASS")
-                signals.test_finished.emit({"slot": self.slot.slot_id, "result": "PASS",})
+                signals.test_finished.emit({"result": "PASS"})
 
             else:
                 fail_ = 1
                 section("FAIL")
                 signals.final_status.emit("FAIL")
-                signals.test_finished.emit({"slot": self.slot.slot_id, "result": "FAIL",})
-                    
+                signals.test_finished.emit({"result": "FAIL"})
+
 
 
         except Exception as e:
@@ -227,8 +222,6 @@ class Executor:
             # REPORT DATA COLLECTION   
             report = ReportData(
 
-                slot=self.slot.slot_id,
-
                 station_id=self.context.station.station_id,
                 station_name=self.context.station.station_name,
 
@@ -252,15 +245,15 @@ class Executor:
 
 
             # FINAL CYCLE TIME UPDATE
-            signals.runtime.emit({"slot": self.slot.slot_id, "runtime": self.runtime.execution_time,})
-            signals.target_time.emit({"slot": self.slot.slot_id, "target": config_manager.target_cycle_time(),})
+            signals.runtime.emit(self.runtime.execution_time)
+            signals.target_time.emit(str(config_manager.target_cycle_time()))
 
 
             # POST SERVER APIS & OFFLINE MODE CHECK
             if not config_manager.offline_mode():
 
                 status = mes.POST_APIS(self.runtime, report_manager)
-                signals.server_upload.emit({"slot": self.slot.slot_id, "status": status,})
+                signals.server_upload.emit(status)
 
 
 

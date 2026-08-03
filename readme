@@ -46,8 +46,3 @@ NEW_ARCH/
 
 ```bash
 pip install -r requirements.txt
-
-
-
-
-# Version 1.1

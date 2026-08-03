@@ -9,9 +9,9 @@ import traceback
 
 class TestWorker(BaseWorker):
 
-    def __init__(self, station_manager):
+    def __init__(self, executor):
         super().__init__()
-        self.station_manager = station_manager
+        self.executor = executor
 
 
     def run(self):
@@ -19,7 +19,7 @@ class TestWorker(BaseWorker):
         logger.info("Test Worker Started")
 
         try:
-            self.station_manager.start_slot(1)
+            self.executor.execute()
 
         except ModuleNotFoundError as e:
 
