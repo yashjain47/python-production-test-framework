@@ -1,0 +1,381 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>Form</class>
+ <widget class="QWidget" name="Form">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>1130</width>
+    <height>607</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>Form</string>
+  </property>
+  <widget class="QGroupBox" name="groupBox">
+   <property name="geometry">
+    <rect>
+     <x>0</x>
+     <y>0</y>
+     <width>1130</width>
+     <height>607</height>
+    </rect>
+   </property>
+   <property name="title">
+    <string/>
+   </property>
+   <widget class="QWidget" name="layoutWidget">
+    <property name="geometry">
+     <rect>
+      <x>10</x>
+      <y>20</y>
+      <width>250</width>
+      <height>31</height>
+     </rect>
+    </property>
+    <layout class="QHBoxLayout" name="horizontalLayout" stretch="1,2">
+     <item>
+      <widget class="QLabel" name="label_28">
+       <property name="sizePolicy">
+        <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+         <horstretch>0</horstretch>
+         <verstretch>0</verstretch>
+        </sizepolicy>
+       </property>
+       <property name="styleSheet">
+        <string notr="true">font: bold 10pt &quot;Segoe UI&quot;;</string>
+       </property>
+       <property name="text">
+        <string>STAGE :</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QLabel" name="lbl_stage_name">
+       <property name="sizePolicy">
+        <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+         <horstretch>0</horstretch>
+         <verstretch>0</verstretch>
+        </sizepolicy>
+       </property>
+       <property name="styleSheet">
+        <string notr="true">font: bold 10pt &quot;Segoe UI&quot;;</string>
+       </property>
+       <property name="text">
+        <string/>
+       </property>
+      </widget>
+     </item>
+    </layout>
+   </widget>
+   <widget class="QTableWidget" name="table_test_plan">
+    <property name="geometry">
+     <rect>
+      <x>10</x>
+      <y>70</y>
+      <width>950</width>
+      <height>161</height>
+     </rect>
+    </property>
+    <property name="contextMenuPolicy">
+     <enum>Qt::ActionsContextMenu</enum>
+    </property>
+    <property name="acceptDrops">
+     <bool>false</bool>
+    </property>
+    <property name="editTriggers">
+     <set>QAbstractItemView::DoubleClicked|QAbstractItemView::SelectedClicked</set>
+    </property>
+    <property name="dragEnabled">
+     <bool>true</bool>
+    </property>
+    <property name="alternatingRowColors">
+     <bool>true</bool>
+    </property>
+    <property name="selectionMode">
+     <enum>QAbstractItemView::SingleSelection</enum>
+    </property>
+    <property name="selectionBehavior">
+     <enum>QAbstractItemView::SelectRows</enum>
+    </property>
+    <property name="gridStyle">
+     <enum>Qt::SolidLine</enum>
+    </property>
+    <column>
+     <property name="text">
+      <string>Enabled</string>
+     </property>
+    </column>
+    <column>
+     <property name="text">
+      <string>Test Name</string>
+     </property>
+    </column>
+    <column>
+     <property name="text">
+      <string>Retry</string>
+     </property>
+    </column>
+    <column>
+     <property name="text">
+      <string>Timeout</string>
+     </property>
+    </column>
+    <column>
+     <property name="text">
+      <string>Exit if Fail</string>
+     </property>
+    </column>
+    <column>
+     <property name="text">
+      <string>Delay Before</string>
+     </property>
+    </column>
+    <column>
+     <property name="text">
+      <string>Instruments</string>
+     </property>
+    </column>
+    <column>
+     <property name="text">
+      <string>Mac Required</string>
+     </property>
+    </column>
+   </widget>
+   <widget class="QPushButton" name="btn_refresh">
+    <property name="geometry">
+     <rect>
+      <x>980</x>
+      <y>250</y>
+      <width>140</width>
+      <height>31</height>
+     </rect>
+    </property>
+    <property name="styleSheet">
+     <string notr="true">QPushButton
+{
+    background:#1565C0;
+    color:white;
+    border:none;
+    border-radius:5px;
+    padding:6px 18px;
+}
+
+QPushButton:hover
+{
+    background:#1976D2;
+}
+
+QPushButton:pressed
+{
+    background:#0D47A1;
+}</string>
+    </property>
+    <property name="text">
+     <string>🔄 REFRESH</string>
+    </property>
+   </widget>
+   <widget class="QPushButton" name="btn_down">
+    <property name="geometry">
+     <rect>
+      <x>520</x>
+      <y>260</y>
+      <width>140</width>
+      <height>31</height>
+     </rect>
+    </property>
+    <property name="styleSheet">
+     <string notr="true">QPushButton
+{
+    background:#1565C0;
+    color:white;
+    border:none;
+    border-radius:5px;
+    padding:6px 18px;
+}
+
+QPushButton:hover
+{
+    background:#1976D2;
+}
+
+QPushButton:pressed
+{
+    background:#0D47A1;
+}</string>
+    </property>
+    <property name="text">
+     <string>⬇️ MOVE DOWN</string>
+    </property>
+   </widget>
+   <widget class="QPushButton" name="btn_up">
+    <property name="geometry">
+     <rect>
+      <x>360</x>
+      <y>260</y>
+      <width>140</width>
+      <height>31</height>
+     </rect>
+    </property>
+    <property name="styleSheet">
+     <string notr="true">QPushButton
+{
+    background:#1565C0;
+    color:white;
+    border:none;
+    border-radius:5px;
+    padding:6px 18px;
+}
+
+QPushButton:hover
+{
+    background:#1976D2;
+}
+
+QPushButton:pressed
+{
+    background:#0D47A1;
+}</string>
+    </property>
+    <property name="text">
+     <string>⬆️ MOVE UP</string>
+    </property>
+   </widget>
+   <widget class="QPushButton" name="btn_remove">
+    <property name="geometry">
+     <rect>
+      <x>200</x>
+      <y>260</y>
+      <width>140</width>
+      <height>31</height>
+     </rect>
+    </property>
+    <property name="styleSheet">
+     <string notr="true">QPushButton
+{
+    background:#1565C0;
+    color:white;
+    border:none;
+    border-radius:5px;
+    padding:6px 18px;
+}
+
+QPushButton:hover
+{
+    background:#1976D2;
+}
+
+QPushButton:pressed
+{
+    background:#0D47A1;
+}</string>
+    </property>
+    <property name="text">
+     <string>🗑 REMOVE</string>
+    </property>
+   </widget>
+   <widget class="QPushButton" name="btn_add">
+    <property name="geometry">
+     <rect>
+      <x>40</x>
+      <y>260</y>
+      <width>140</width>
+      <height>31</height>
+     </rect>
+    </property>
+    <property name="styleSheet">
+     <string notr="true">QPushButton
+{
+    background:#1565C0;
+    color:white;
+    border:none;
+    border-radius:5px;
+    padding:6px 18px;
+}
+
+QPushButton:hover
+{
+    background:#1976D2;
+}
+
+QPushButton:pressed
+{
+    background:#0D47A1;
+}</string>
+    </property>
+    <property name="text">
+     <string>✚ ADD</string>
+    </property>
+   </widget>
+   <widget class="QPushButton" name="btn_export">
+    <property name="geometry">
+     <rect>
+      <x>980</x>
+      <y>330</y>
+      <width>140</width>
+      <height>31</height>
+     </rect>
+    </property>
+    <property name="styleSheet">
+     <string notr="true">QPushButton
+{
+    background:#1565C0;
+    color:white;
+    border:none;
+    border-radius:5px;
+    padding:6px 18px;
+}
+
+QPushButton:hover
+{
+    background:#1976D2;
+}
+
+QPushButton:pressed
+{
+    background:#0D47A1;
+}</string>
+    </property>
+    <property name="text">
+     <string>📤EXPORT</string>
+    </property>
+   </widget>
+   <widget class="QPushButton" name="btn_import">
+    <property name="geometry">
+     <rect>
+      <x>980</x>
+      <y>290</y>
+      <width>140</width>
+      <height>31</height>
+     </rect>
+    </property>
+    <property name="styleSheet">
+     <string notr="true">QPushButton
+{
+    background:#1565C0;
+    color:white;
+    border:none;
+    border-radius:5px;
+    padding:6px 18px;
+}
+
+QPushButton:hover
+{
+    background:#1976D2;
+}
+
+QPushButton:pressed
+{
+    background:#0D47A1;
+}</string>
+    </property>
+    <property name="text">
+     <string>📥 IMPORT</string>
+    </property>
+   </widget>
+  </widget>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>
