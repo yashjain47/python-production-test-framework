@@ -1,0 +1,28 @@
+{
+    "limits": [
+        {
+            "parameter": "Voltage",
+            "minimum": 11.5,
+            "maximum": 12.5,
+            "unit": "V",
+            "retries": 2,
+            "enabled": true
+        },
+        {
+            "parameter": "Current",
+            "minimum": 1.45,
+            "maximum": 1.6,
+            "unit": "A",
+            "retries": 2,
+            "enabled": true
+        },
+        {
+            "parameter": "LED Flux",
+            "minimum": 300.0,
+            "maximum": 340.0,
+            "unit": "lm",
+            "retries": 1,
+            "enabled": true
+        }
+    ]
+}

@@ -1,0 +1,23 @@
+{
+    "cycle_time": 60,
+    "timeout": 180,
+
+    "delay_before_start": 0,
+    "delay_between_testcases": 0,
+
+    "maximum_retry": 3,
+    "tp_retry": 3,
+    "retry_delay": 1,
+
+    "stop_on_failure": true,
+
+    "allow_retest": true,
+    "reset_ui": true,
+
+    "enable_stop_button": true,
+    "enable_pause": true,
+
+    "run_disabled_testcases": false,
+    "stop_on_instrument_error": true,
+    "ignore_optional_testcases": false
+}

@@ -1,0 +1,11 @@
+{
+    "url": "http://172.17.192.237",
+    "server_type": "MES",
+    "server_number": "",
+    "timeout": 30,
+    "retry_count": 3,
+    "username": "ft",
+    "password": "vvdntech",
+    "stage_id": "1",
+    "stage_name": "1"
+}

@@ -1,0 +1,53 @@
+# 🚀 QA Automation Framework (PyQt + Hardware + Git Integration)
+
+A modular, scalable QA automation framework designed for:
+- Embedded / Hardware Testing
+- GUI-based test execution (PyQt5)
+- Git-based test script updates
+- Config-driven execution
+- Logging & Reporting
+
+---
+
+## 📁 Project Structure
+
+NEW_ARCH/
+│
+├── base/ 
+│ └── ui/               # UI Files for Main, Admin, Debug and Testing window
+│   main.py             # Handles Main UI and all Classes
+│   Testing.py          # Handles Testing windows and test_sequence 
+├── product/            # Product-specific json & scripts
+│ └── json/             # Stages and Testcases Json 
+│ └── test_scripts/     # Test scripts
+├── configuration/      # Global config files
+├── utilities/          # Common helper functions
+├── logs/               # Execution logs
+├── reports/            # Test reports (Excel/CSV)
+
+---
+
+## ⚙️ Features
+
+✅ PyQt5 Dashboard UI  
+✅ Git Integration (clone/pull/download scripts)  
+✅ Config-driven execution  
+✅ Dynamic test loading  
+✅ Hardware abstraction (Relay, DMM, PPS)  
+✅ Logging (file + terminal)  
+✅ Report generation  
+✅ Threaded execution (no UI freeze)  
+
+---
+
+## 🚀 Getting Started
+
+### 1. Install dependencies
+
+```bash
+pip install -r requirements.txt
+
+
+
+
+# Version 1.1

@@ -1,0 +1,39 @@
+{
+    "stages": [
+        {
+            "stage": "PCBA Testing",
+            "tests": [
+                {
+                    "name": "Bluetooth",
+                    "enabled": true,
+                    "retry": 3,
+                    "timeout": 60,
+                    "exit_if_fail": false,
+                    "delay_before": 0,
+                    "instruments": [],
+                    "mac_required": false
+                },
+                {
+                    "name": "SLEEP_TEST",
+                    "enabled": true,
+                    "retry": 4,
+                    "timeout": 60,
+                    "exit_if_fail": false,
+                    "delay_before": 0,
+                    "instruments": [],
+                    "mac_required": false
+                },
+                {
+                    "name": "LED_HALL_TEST",
+                    "enabled": true,
+                    "retry": 5,
+                    "timeout": 60,
+                    "exit_if_fail": false,
+                    "delay_before": 0,
+                    "instruments": [],
+                    "mac_required": false
+                }
+            ]
+        }
+    ]
+}

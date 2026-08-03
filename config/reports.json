@@ -1,0 +1,6 @@
+{
+    "csv": true,
+    "excel": false,
+    "output_folder": "Reports",
+    "archive_days": 30
+}

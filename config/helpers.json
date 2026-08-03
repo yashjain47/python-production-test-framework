@@ -1,0 +1,15 @@
+{
+    "READY" : "🟢 READY",
+    "NOT_READY" : "🔴 NOT READY",
+    "CONNECTED" : "🟢 CONNECTED",
+    "DISCONNECTED" : "🔴 DISCONNECTED",
+    "CONFIGURING" : "🟡 CONFIGURING",
+    "UPLOAD_STARTED" : "⏳ UPLOADING...",
+    "UPLOAD_RUNNING" : "🚀 TRANSMITTING...",
+    "UPLOAD_COMPLETED" : "☁️ SERVER SYNCED",
+    "COMPLETED" : "🟢 COMPLETED",
+    "FAILED" : "🔴 FAILED",
+    "FAILED_ICON" : "❌",
+    "PASSED_ICON" : "✅",
+    "RUNNING_ICON" : "⏳"
+}

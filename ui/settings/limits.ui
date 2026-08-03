@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>Form</class>
+ <widget class="QWidget" name="Form">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>1130</width>
+    <height>607</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>Form</string>
+  </property>
+  <widget class="QGroupBox" name="groupBox">
+   <property name="geometry">
+    <rect>
+     <x>0</x>
+     <y>0</y>
+     <width>1130</width>
+     <height>607</height>
+    </rect>
+   </property>
+   <property name="title">
+    <string/>
+   </property>
+   <widget class="QTableWidget" name="table_limits">
+    <property name="geometry">
+     <rect>
+      <x>10</x>
+      <y>30</y>
+      <width>950</width>
+      <height>291</height>
+     </rect>
+    </property>
+    <property name="dragEnabled">
+     <bool>false</bool>
+    </property>
+    <column>
+     <property name="text">
+      <string>PARAMETER</string>
+     </property>
+    </column>
+    <column>
+     <property name="text">
+      <string>MINIMUM</string>
+     </property>
+    </column>
+    <column>
+     <property name="text">
+      <string>MAXIMUM</string>
+     </property>
+    </column>
+    <column>
+     <property name="text">
+      <string>UNIT</string>
+     </property>
+    </column>
+    <column>
+     <property name="text">
+      <string>RETRIES</string>
+     </property>
+    </column>
+    <column>
+     <property name="text">
+      <string>ENABLED</string>
+     </property>
+    </column>
+   </widget>
+   <widget class="QPushButton" name="btn_import">
+    <property name="geometry">
+     <rect>
+      <x>980</x>
+      <y>340</y>
+      <width>140</width>
+      <height>30</height>
+     </rect>
+    </property>
+    <property name="styleSheet">
+     <string notr="true">QPushButton
+{
+    background:#1565C0;
+    color:white;
+    border:none;
+    border-radius:5px;
+    padding:6px 18px;
+}
+
+QPushButton:hover
+{
+    background:#1976D2;
+}
+
+QPushButton:pressed
+{
+    background:#0D47A1;
+}</string>
+    </property>
+    <property name="text">
+     <string>📥 IMPORT</string>
+    </property>
+   </widget>
+  </widget>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

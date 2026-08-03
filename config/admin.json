@@ -1,0 +1,8 @@
+{
+    "users": {
+        "_comment" : "[admin - admin], [engineer - vvdn@12345], [operator - vvdn@54321]",
+        "operator" : "240002ca34db3a95e3966f89f87071f86c899509f30da12753ceeb1966bc7814",    
+        "engineer" : "14c63aec30be50ac14a9f76c18c64a2f22b77458145b4cd527981df731d28230",    
+        "admin" : "8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918"        
+    }
+}
