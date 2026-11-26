@@ -1,49 +1,172 @@
-from backend.logging.logger import *
-from backend.workers.base_worker import BaseWorker
-from backend.logging.logger import get_logger
-from communication.signals import signals
+from __future__ import annotations
+
+import traceback
+from typing import Iterable
+
+from backend.logging.logger import (
+    get_logger,
+    log,
+)
+
+from backend.station.station_manager import (
+    StationManager,
+)
+
+from backend.workers.base_worker import (
+    BaseWorker,
+)
+
+from backend.workers.worker_status import (
+    WorkerStatus,
+)
+
 
 logger = get_logger(__name__)
 
-import traceback
 
 class TestWorker(BaseWorker):
+    """
+    Executes production testing for one or more DUT slots.
 
-    def __init__(self, executor):
+    Series / Parallel execution is decided by StationManager
+    and the configured station execution_mode.
+    """
+
+    def __init__(
+        self,
+        station_manager: StationManager,
+        slot_ids: Iterable[int] | None = None,
+    ):
+
         super().__init__()
-        self.executor = executor
 
+        self.station_manager = (
+            station_manager
+        )
 
-    def run(self):
+        self.slot_ids = (
 
-        logger.info("Test Worker Started")
+            [
+                int(slot_id)
+                for slot_id
+                in slot_ids
+            ]
+
+            if slot_ids is not None
+
+            else None
+        )
+
+    # ---------------------------------------------------------
+    # Run
+    # ---------------------------------------------------------
+
+    def run(
+        self,
+    ) -> None:
+
+        logger.info(
+            "Test Worker Started"
+        )
+
+        self.set_status(
+            WorkerStatus.STARTING
+        )
 
         try:
-            self.executor.execute()
 
-        except ModuleNotFoundError as e:
+            self.mark_running()
 
-            missing_module = e.name
-            log("ERROR", f"MODULE NOT FOUND : {missing_module}")
-            signals.final_status.emit("FAIL")
-            signals.status.emit("FAIL")
-            
+            results = (
+                self.station_manager
+                .start_slots(
+                    self.slot_ids
+                )
+            )
 
-        except Exception as e:
+            self.mark_finished(
+                results
+            )
 
-            log("INFO",  "\n" + "="*80)
-            log("INFO",  "EXCEPTION INSIDE WORKER")
+        except ModuleNotFoundError as error:
+
+            message = (
+                "MODULE NOT FOUND : "
+                f"{error.name or str(error)}"
+            )
+
+            logger.exception(
+                message
+            )
+
+            log(
+                "ERROR",
+                message,
+            )
+
+            self.mark_error(
+                error
+            )
+
+        except Exception as error:
+
+            logger.exception(
+                "Production test worker failed."
+            )
+
             traceback.print_exc()
-            log("INFO",  "="*80 + "\n")
 
-            log("ERROR", f"Error : {e}")
-            signals.final_status.emit("FAIL")
-            signals.status.emit("FAIL")
-            
-            logger.exception(e)
-            self.error.emit(str(e))
+            log(
+                "ERROR",
+                f"Test Worker Error : {error}",
+            )
+
+            self.mark_error(
+                error
+            )
 
         finally:
 
-            logger.info("Test Worker Finished")
-            self.finished.emit()
+            logger.info(
+                "Test Worker Finished"
+            )
+
+    # ---------------------------------------------------------
+    # Controls
+    # ---------------------------------------------------------
+
+    def stop(
+        self,
+    ) -> None:
+
+        super().stop()
+
+        self.station_manager.stop_slots(
+            self.slot_ids
+        )
+
+    def abort(
+        self,
+    ) -> None:
+
+        super().stop()
+
+        self.station_manager.abort_slots(
+            self.slot_ids
+        )
+
+    def pause(
+        self,
+    ) -> None:
+
+        self.station_manager.pause_slots(
+            self.slot_ids
+        )
+
+    def resume(
+        self,
+    ) -> None:
+
+        self.station_manager.resume_slots(
+            self.slot_ids
+        )

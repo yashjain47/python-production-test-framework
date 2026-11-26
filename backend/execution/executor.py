@@ -1,399 +1,896 @@
-import time
+from __future__ import annotations
+
+import inspect
 import threading
-from pathlib import Path
+import time
+from concurrent.futures import ThreadPoolExecutor, TimeoutError
+from typing import Any, Callable, Iterable, Mapping
 
-from communication.signals import signals
-from backend.server.server_client import mes
-from backend.logging.logger import *
-from backend.report.report_models import ReportData
-from backend.report.report_manager import report_manager
-from backend.config.config_manager import config_manager
-from backend.models.instruments import InstrumentType
-from backend.execution.plan_loader import PlanLoader
-from backend.execution.test_context import test_context
-from backend.execution.step_discovery import StepDiscovery
-from backend.execution.execution_engine import ExecutionEngine
-from backend.execution.validation_manager import ValidationManager
-from backend.execution.decision_manager import (Decision, DecisionManager)
-from backend.result_handler.result_handler import result_handler
-from backend.startup.system_status_manager import system_status_manager
-
-
-logger = get_logger(__name__)
+from backend.execution.context_models import OperatorContext
+from backend.execution.test_context import TestContext
+from backend.execution.test_result import TestResult, TestStatus
+from backend.models.dut import DUT
+from backend.models.station import Station
 
 
 class Executor:
+    def __init__(
+        self,
+        dut: DUT,
+        station: Station,
+        *,
+        operator: OperatorContext | None = None,
+        instruments: Any = None,
+        event_callback: Callable[
+            [str, dict[str, Any]],
+            None,
+        ]
+        | None = None,
+    ):
+        self.dut = dut
+        self.station = station
+        self.runtime = dut.runtime
 
-    def __init__(self, runtime):
-
-        self.runtime = runtime
-        self.context = test_context
-
-        self._running = False
-
-        self._pause_event = threading.Event()
-        self._pause_event.set()
-
-        self.engine = ExecutionEngine()
-
-        plan = (
-            Path(__file__).resolve().parents[2]
-            / "testplans"
-            / "production.json"
+        self.context = TestContext(
+            slot_id=dut.slot_id,
+            runtime=self.runtime,
+            dut=dut,
+            station=station,
+            operator=operator,
+            instruments=instruments,
         )
 
-        self.loader = PlanLoader(plan)
+        self.context.bind_executor(self)
 
-        self.steps = self.loader.enabled_steps()
-        system_status_manager.load_plan(self.steps)
+        self.dut.context = self.context
+        self.dut.executor = self
 
-        self.check_required_instruments()
+        self._event_callback = event_callback
 
+        self._control_condition = threading.Condition()
+        self._execution_lock = threading.RLock()
 
+        self._running = False
+        self._results: list[TestResult] = []
 
-    def execute(self):
+    @property
+    def slot_id(self) -> int:
+        return self.dut.slot_id
 
-        try:
-            # PASS/FAIL COUNT
-            pass_ = 0
-            fail_ = 0
+    @property
+    def running(self) -> bool:
+        return self._running
 
+    @property
+    def results(self) -> list[TestResult]:
+        return list(self._results)
 
-            # HANDLING MULTIPLE THREADS
-            self.runtime.stop = False
-            self._pause_event.set()
-
-
-            # LOADING PRODUCTION.JSON
-            self.loader.load()
-            self.steps = self.loader.enabled_steps()
+    def execute_plan(
+        self,
+        steps: Iterable[Any],
+        registry: Mapping[str, Callable[..., Any]] | Any,
+    ) -> list[TestResult]:
+        with self._execution_lock:
+            if self._running:
+                raise RuntimeError(
+                    f"DUT slot {self.slot_id} is already running."
+                )
 
             self._running = True
-            self.context.executor = self
-            self.runtime.start()
-            signals.final_status.emit("RUNNING")
 
+        try:
+            normalized_steps = list(steps)
 
-            # PRE SERVER APIS & OFFLINE MODE CHECK
-            if not config_manager.offline_mode():
-                status = mes.PRE_APIS()
-                if not status:
-                    signals.status.emit("FAIL")
-                    signals.final_status.emit("FAIL")
-                    signals.test_finished.emit({"result": "FAIL"})
-                    log("ERROR", "PRE APIS FAILED")
-                    raise
+            self._prepare_execution()
 
+            enabled_count = sum(
+                1
+                for step in normalized_steps
+                if self._step_enabled(step)
+            )
 
-            logger.info("Execution Started")
+            completed_enabled_steps = 0
 
-            signals.test_started.emit()
-            signals.test_plan_loaded.emit(self.steps)
-
-            total_steps = len(self.steps)
-
-
-            for index, step in enumerate(self.steps):
+            for step_index, step in enumerate(
+                normalized_steps,
+                start=1,
+            ):
+                if self._cancel_requested():
+                    break
 
                 if not self.check_pause():
                     break
 
-                self.runtime.current_step = step.name
-                signals.current_step.emit(step.name)
-                signals.status.emit("RUNNING")
-                logger.info(f"Running {step.name}")
+                if not self._step_enabled(step):
+                    skipped_result = TestResult(
+                        test_name=self._step_name(step),
+                        test_result=TestStatus.SKIP.value,
+                        test_log="Test step is disabled.",
+                        slot_id=self.slot_id,
+                    ).finish()
 
-                function = StepDiscovery.load(step.name)
-                if function is None:
+                    self._store_result(skipped_result)
+                    continue
 
-                    logger.error(f"{step.name} not found")
-                    log("ERROR", f"{step.name} not found.")
-                    self.runtime.overall_result = False
-                    break
+                result = self._execute_step(
+                    step=step,
+                    registry=registry,
+                )
 
+                self._store_result(result)
+                completed_enabled_steps += 1
 
-                valid, reason = ValidationManager.validate(step)
-                if not valid:
+                progress = (
+                    int(
+                        completed_enabled_steps
+                        / enabled_count
+                        * 100
+                    )
+                    if enabled_count
+                    else 100
+                )
 
-                    logger.error(reason)
-                    log("ERROR", reason)
-                    signals.status.emit("FAIL")
-                    self.runtime.overall_result = False
-                    break
+                self.dut.progress = max(
+                    0,
+                    min(100, progress),
+                )
 
+                self._notify(
+                    "progress",
+                    {
+                        "slot_id": self.slot_id,
+                        "progress": self.dut.progress,
+                        "step_index": step_index,
+                        "step_name": result.test_name,
+                        "result": result.to_dict(),
+                    },
+                )
 
-                # CALLING THE FUNCTIONS/TESTCASES/STEPS 
-                banner(step.name)    
-                result = self.engine.execute_step(step=step, function=function, context=self.context)
+                if result.failed:
+                    self.runtime.mark_failed(
+                        testcase=result.test_name,
+                        error=(
+                            result.error_message
+                            or result.test_log
+                        ),
+                    )
 
-                # SETTING THE TESTCASE NAME AS STEP NAME
-                result.test_name = step.name
- 
+                    if self._must_stop_after_failure(step):
+                        break
 
-                if result is None:
-                    self.runtime.overall_result = False
-                    break
+            self._finish_execution()
+            return list(self._results)
 
-
-                self.runtime.results.append(result)
-                self.context.results.append(result)
-                result_handler.add_result(result)
-
-                    
-                signals.step_finished.emit({
-                    "name": step.name,
-                    "result": result.test_result
-                })
-
-                progress = int(((index + 1) / total_steps) * 100)
-
-                signals.progress.emit(progress)
-                signals.current_progress.emit(index+1, total_steps)
-                signals.status.emit(result.test_result)
-
-                if result.test_result == "PASS":
-                    log("PASS", f"{step.name} : {result.test_result}")
-                else:
-                    log("FAIL", f"{step.name} : {result.test_result}")
-
-
-                
-                # DECISION MANAGER (EXIT/STOP/FAIL)
-                decision = DecisionManager.evaluate(step, result, self.runtime)
-
-
-                if result.test_result != "PASS":
-                    self.runtime.overall_result = False
-
-                    # COLLECTING FAIL LOG AND TESTNAME
-                    self.runtime.fail_testcase.append(result.test_name)
-                    if len(result.error_message) != 0:
-                        self.runtime.fail_log.append(result.error_message)
-                    
-
-                if decision == Decision.STOP_PLAN:
-                    log("ERROR", "Execution stopped (Exit If Fail)")
-                    break
-
-                if decision == Decision.ABORT:
-                    log("ERROR", "Execution Aborted")
-                    break
-
-
-            logger.info("Execution Finished")
-
-            if self.runtime.overall_result:
-                section("PASS")
-                pass_ = 1
-                signals.final_status.emit("PASS")
-                signals.test_finished.emit({"result": "PASS"})
-
-            else:
-                fail_ = 1
-                section("FAIL")
-                signals.final_status.emit("FAIL")
-                signals.test_finished.emit({"result": "FAIL"})
-
-
-
-        except Exception as e:
-
-            logger.exception(e)
-            signals.status.emit("ERROR")
-            log("ERROR", f"ERROR [Executor] : {e}")
-            raise
-
-
-        finally:
-
-            self._running = False
-            self.runtime.finish()
-
-            self.context.start_time = self.runtime.start_time
-            self.context.end_time = self.runtime.end_time
-            self.context.execution_time = self.runtime.execution_time
-
-
-            data = {"pass" : pass_, "fail" : fail_}
-            config_manager.update("station", data)
-
-
-
-            # REPORT DATA COLLECTION   
-            report = ReportData(
-
-                station_id=self.context.station.station_id,
-                station_name=self.context.station.station_name,
-
-                operator_id=self.context.operator.id,
-
-                serial_number=self.context.dut.serial,
-                model=self.context.dut.model,
-                batch=self.context.dut.batch,
-
-                overall_result=("PASS" if self.runtime.overall_result else "FAIL"),
-
-                start_time=self.context.start_time,
-                end_time=self.context.end_time,
-                execution_time=self.context.execution_time,
-                test_results=self.context.results,
+        except Exception as exc:
+            self.runtime.mark_failed(
+                testcase=self.runtime.current_step,
+                error=str(exc),
             )
 
-            # REPORT GENERATION
-            report_manager.generate(report)
-            log("INFO",  "Report Generated")
+            self.dut.status = "ERROR"
+            self.dut.overall_result = TestStatus.ERROR.value
 
+            self._notify(
+                "execution_error",
+                {
+                    "slot_id": self.slot_id,
+                    "error": str(exc),
+                },
+            )
 
-            # FINAL CYCLE TIME UPDATE
-            signals.runtime.emit(self.runtime.execution_time)
-            signals.target_time.emit(str(config_manager.target_cycle_time()))
+            raise
 
+        finally:
+            self.runtime.finish()
+            self._running = False
 
-            # POST SERVER APIS & OFFLINE MODE CHECK
-            if not config_manager.offline_mode():
+            self._notify(
+                "execution_finished",
+                {
+                    "slot_id": self.slot_id,
+                    "status": self.dut.status,
+                    "overall_result": self.dut.overall_result,
+                    "progress": self.dut.progress,
+                    "execution_time": self.runtime.execution_time,
+                },
+            )
 
-                status = mes.POST_APIS(self.runtime, report_manager)
-                signals.server_upload.emit(status)
+    def _prepare_execution(self) -> None:
+        self._results.clear()
+        self.context.results.clear()
 
+        self.runtime.reset()
+        self.runtime.start()
 
+        self.dut.results.clear()
+        self.dut.fail_testcases.clear()
+        self.dut.fail_logs.clear()
 
-            # Todays Data
-            signals.todays_data.emit()
+        self.dut.status = "RUNNING"
+        self.dut.progress = 0
+        self.dut.current_step = ""
+        self.dut.overall_result = ""
 
+        self._notify(
+            "execution_started",
+            {
+                "slot_id": self.slot_id,
+                "serial": self.dut.serial,
+            },
+        )
 
-
-
-    def stop(self):
-        self.runtime.stop = True
-        self._running = False
-
-
-    def pause(self):
-
-        if not self._pause_event.is_set():
+    def _finish_execution(self) -> None:
+        if self.runtime.abort or self.runtime.stop:
+            self.dut.status = "ABORT"
+            self.dut.overall_result = TestStatus.ABORT.value
             return
 
-        logger.info("Execution Paused")
+        failing_results = [
+            result
+            for result in self._results
+            if result.failed
+        ]
 
-        self._pause_event.clear()
+        if failing_results:
+            self.dut.status = "FAIL"
+            self.dut.overall_result = TestStatus.FAIL.value
+        else:
+            self.dut.status = "PASS"
+            self.dut.overall_result = TestStatus.PASS.value
+            self.dut.progress = 100
 
+    def _execute_step(
+        self,
+        step: Any,
+        registry: Mapping[str, Callable[..., Any]] | Any,
+    ) -> TestResult:
+        test_name = self._step_name(step)
+        function_name = self._step_function_name(step)
 
-    def resume(self):
+        test_callable = self._find_callable(
+            registry=registry,
+            function_name=function_name,
+            test_name=test_name,
+        )
 
-        if self._pause_event.is_set():
-            return
+        if test_callable is None:
+            return TestResult.error_result(
+                test_name=test_name,
+                error_message=(
+                    f"Test function '{function_name}' "
+                    "is not registered."
+                ),
+                slot_id=self.slot_id,
+            )
 
-        logger.info("Execution Resumed")
+        delay_before = self._step_float(
+            step,
+            "delay_before",
+            0.0,
+        )
 
-        self._pause_event.set()
+        delay_after = self._step_float(
+            step,
+            "delay_after",
+            0.0,
+        )
 
+        retry_count = max(
+            0,
+            self._step_int(
+                step,
+                "retry_count",
+                self._step_int(step, "retries", 0),
+            ),
+        )
 
-    def wait(self, seconds):
+        retry_delay = max(
+            0.0,
+            self._step_float(
+                step,
+                "retry_delay",
+                0.0,
+            ),
+        )
 
-        end = time.time() + seconds
+        timeout = max(
+            0.0,
+            self._step_float(
+                step,
+                "timeout",
+                0.0,
+            ),
+        )
 
-        while time.time() < end:
-            self._pause_event.wait()
+        parameters = self._step_parameters(step)
 
-            if not self._running:
-                return False
+        self.runtime.current_step = test_name
+        self.dut.current_step = test_name
 
-            time.sleep(0.05)
+        self._notify(
+            "step_started",
+            {
+                "slot_id": self.slot_id,
+                "test_name": test_name,
+            },
+        )
 
-        return True
+        if delay_before and not self.wait(delay_before):
+            return self._abort_result(test_name)
 
+        final_result: TestResult | None = None
 
-    def check_pause(self):
+        for attempt in range(1, retry_count + 2):
+            if self._cancel_requested():
+                return self._abort_result(
+                    test_name=test_name,
+                    attempt=attempt,
+                )
 
-        while not self._pause_event.is_set():
-            time.sleep(0.05)
-            if not self._running:
-                return False
+            if not self.check_pause():
+                return self._abort_result(
+                    test_name=test_name,
+                    attempt=attempt,
+                )
 
-        return True
-    
+            self.runtime.current_retry = attempt - 1
 
-    def run_single(self, testcase_name):
+            self._notify(
+                "step_attempt",
+                {
+                    "slot_id": self.slot_id,
+                    "test_name": test_name,
+                    "attempt": attempt,
+                    "maximum_attempts": retry_count + 1,
+                },
+            )
 
-        for step in self.loader.enabled_steps():
+            try:
+                raw_result = self._run_callable(
+                    test_callable=test_callable,
+                    parameters=parameters,
+                    timeout=timeout,
+                )
 
-            if step.name.lower() == testcase_name.lower():
-                self.steps = [step]
-                self.execute()
-                return
+                final_result = TestResult.from_raw(
+                    raw_result,
+                    test_name=test_name,
+                    slot_id=self.slot_id,
+                    attempt=attempt,
+                )
 
-        raise Exception(f"{testcase_name} not found in production.json")
-    
+            except TimeoutError:
+                final_result = TestResult(
+                    test_name=test_name,
+                    test_result=TestStatus.TIMEOUT.value,
+                    error_message=(
+                        f"Test exceeded timeout of "
+                        f"{timeout:g} seconds."
+                    ),
+                    slot_id=self.slot_id,
+                    attempt=attempt,
+                ).finish()
 
-    def check_required_instruments(self):
+            except Exception as exc:
+                final_result = TestResult.error_result(
+                    test_name=test_name,
+                    error_message=str(exc),
+                    slot_id=self.slot_id,
+                    attempt=attempt,
+                )
+
+            self._notify(
+                "step_attempt_finished",
+                {
+                    "slot_id": self.slot_id,
+                    "test_name": test_name,
+                    "attempt": attempt,
+                    "result": final_result.to_dict(),
+                },
+            )
+
+            if final_result.passed:
+                break
+
+            if attempt <= retry_count:
+                if retry_delay and not self.wait(retry_delay):
+                    return self._abort_result(
+                        test_name=test_name,
+                        attempt=attempt,
+                    )
+
+        if final_result is None:
+            final_result = TestResult.error_result(
+                test_name=test_name,
+                error_message="Test did not produce a result.",
+                slot_id=self.slot_id,
+            )
+
+        if delay_after and not self.wait(delay_after):
+            return self._abort_result(
+                test_name=test_name,
+                attempt=final_result.attempt,
+            )
+
+        self._notify(
+            "step_finished",
+            {
+                "slot_id": self.slot_id,
+                "test_name": test_name,
+                "result": final_result.to_dict(),
+            },
+        )
+
+        return final_result
+
+    def _run_callable(
+        self,
+        test_callable: Callable[..., Any],
+        parameters: dict[str, Any],
+        timeout: float,
+    ) -> Any:
+        if timeout <= 0:
+            return self._invoke_callable(
+                test_callable,
+                parameters,
+            )
+
+        pool = ThreadPoolExecutor(
+            max_workers=1,
+            thread_name_prefix=(
+                f"dut-{self.slot_id}-test"
+            ),
+        )
+
+        future = pool.submit(
+            self._invoke_callable,
+            test_callable,
+            parameters,
+        )
 
         try:
+            return future.result(timeout=timeout)
+        except TimeoutError:
+            future.cancel()
+            raise
+        finally:
+            pool.shutdown(
+                wait=False,
+                cancel_futures=True,
+            )
 
-            # LOADING MES DATA
-            mes.server_load()
+    def _invoke_callable(
+        self,
+        test_callable: Callable[..., Any],
+        parameters: dict[str, Any],
+    ) -> Any:
+        signature = inspect.signature(test_callable)
+        callable_parameters = signature.parameters
 
+        keyword_arguments = dict(parameters)
 
-            instruments = self.context.instruments
-            required = set()
+        for context_name in (
+            "context",
+            "test_context",
+            "ctx",
+        ):
+            if context_name in callable_parameters:
+                keyword_arguments[context_name] = self.context
+                return test_callable(**keyword_arguments)
 
-            for step in self.steps:
+        if "runtime" in callable_parameters:
+            keyword_arguments["runtime"] = self.runtime
 
-                if step.instrument:
-                    for instrument in step.instruments:
-                        required.add(instrument)
-                    
+        if "dut" in callable_parameters:
+            keyword_arguments["dut"] = self.dut
 
-            required.add("Server")
+        if "station" in callable_parameters:
+            keyword_arguments["station"] = self.station
 
+        if any(
+            name in callable_parameters
+            for name in ("runtime", "dut", "station")
+        ):
+            return test_callable(**keyword_arguments)
 
-            # ---------------- DMM ----------------
+        positional_parameters = [
+            parameter
+            for parameter in callable_parameters.values()
+            if parameter.kind
+            in {
+                inspect.Parameter.POSITIONAL_ONLY,
+                inspect.Parameter.POSITIONAL_OR_KEYWORD,
+            }
+        ]
 
-            if InstrumentType.DMM.value in required:
+        required_positional = [
+            parameter
+            for parameter in positional_parameters
+            if parameter.default is inspect.Parameter.empty
+        ]
 
-                if instruments.dmm.connect():
-                    system_status_manager.connected(InstrumentType.DMM.value)
-                else:
-                    system_status_manager.disconnected(InstrumentType.DMM.value)
+        accepts_var_keyword = any(
+            parameter.kind == inspect.Parameter.VAR_KEYWORD
+            for parameter in callable_parameters.values()
+        )
 
+        if required_positional:
+            return test_callable(
+                self.context,
+                **keyword_arguments,
+            )
 
+        if accepts_var_keyword:
+            keyword_arguments.setdefault(
+                "context",
+                self.context,
+            )
 
-            # ---------------- PSU ----------------
+        return test_callable(**keyword_arguments)
 
-            if InstrumentType.PSU.value in required:
+    def _store_result(
+        self,
+        result: TestResult,
+    ) -> None:
+        self._results.append(result)
+        self.context.results.append(result)
+        self.runtime.results.append(result)
+        self.dut.results.append(result)
 
-                if instruments.psu.connect():
-                    system_status_manager.connected(InstrumentType.PSU.value)
-                else:
-                    system_status_manager.disconnected(InstrumentType.PSU.value)
+        if result.failed:
+            if result.test_name not in self.dut.fail_testcases:
+                self.dut.fail_testcases.append(
+                    result.test_name
+                )
 
+            if result.error_message:
+                self.dut.fail_logs.append(
+                    result.error_message
+                )
 
+    def pause(self) -> None:
+        with self._control_condition:
+            if not self._running:
+                return
 
-            # ---------------- Relay ----------------
+            self.runtime.pause = True
+            self.dut.status = "PAUSED"
 
-            if InstrumentType.RELAY.value in required:
+            self._notify(
+                "execution_paused",
+                {"slot_id": self.slot_id},
+            )
 
-                if instruments.relay.connect():
-                    system_status_manager.connected(InstrumentType.RELAY.value)
-                else:
-                    system_status_manager.disconnected(InstrumentType.RELAY.value)
+    def resume(self) -> None:
+        with self._control_condition:
+            self.runtime.pause = False
 
+            if self._running:
+                self.dut.status = "RUNNING"
 
+            self._control_condition.notify_all()
 
-            # ---------------- MES ----------------
+            self._notify(
+                "execution_resumed",
+                {"slot_id": self.slot_id},
+            )
 
-            if InstrumentType.MES.value in required:
+    def stop(self) -> None:
+        with self._control_condition:
+            self.runtime.stop = True
+            self.runtime.pause = False
 
-                if mes.connect():
-                    system_status_manager.connected(InstrumentType.MES.value)
-                else:
-                    system_status_manager.disconnected(InstrumentType.MES.value)
+            if self._running:
+                self.dut.status = "STOPPING"
 
+            self._control_condition.notify_all()
 
-        except Exception as res:
-            log("ERROR", f"Exception Error [Executor] : {res}")            
+            self._notify(
+                "execution_stop_requested",
+                {"slot_id": self.slot_id},
+            )
 
+    def abort(self) -> None:
+        with self._control_condition:
+            self.runtime.abort = True
+            self.runtime.stop = True
+            self.runtime.pause = False
 
+            if self._running:
+                self.dut.status = "ABORT"
 
+            self._control_condition.notify_all()
 
+            self._notify(
+                "execution_abort_requested",
+                {"slot_id": self.slot_id},
+            )
 
+    def check_pause(self) -> bool:
+        with self._control_condition:
+            while (
+                self.runtime.pause
+                and not self.runtime.stop
+                and not self.runtime.abort
+            ):
+                self._control_condition.wait(
+                    timeout=0.2
+                )
 
+            return not self._cancel_requested()
+
+    def wait(self, seconds: float) -> bool:
+        duration = max(0.0, float(seconds))
+        end_time = time.monotonic() + duration
+
+        while time.monotonic() < end_time:
+            if self._cancel_requested():
+                return False
+
+            if not self.check_pause():
+                return False
+
+            remaining = end_time - time.monotonic()
+
+            time.sleep(
+                min(0.05, max(0.0, remaining))
+            )
+
+        return not self._cancel_requested()
+
+    def _cancel_requested(self) -> bool:
+        return bool(
+            self.runtime.stop
+            or self.runtime.abort
+        )
+
+    def _abort_result(
+        self,
+        test_name: str,
+        attempt: int = 1,
+    ) -> TestResult:
+        return TestResult(
+            test_name=test_name,
+            test_result=TestStatus.ABORT.value,
+            test_log="Execution was stopped by the operator.",
+            slot_id=self.slot_id,
+            attempt=attempt,
+        ).finish()
+
+    def _must_stop_after_failure(
+        self,
+        step: Any,
+    ) -> bool:
+        exit_if_fail = self._step_bool(
+            step,
+            "exit_if_fail",
+            False,
+        )
+
+        continue_on_fail = self._step_bool(
+            step,
+            "continue_on_fail",
+            True,
+        )
+
+        return exit_if_fail or not continue_on_fail
+
+    @staticmethod
+    def _find_callable(
+        registry: Mapping[str, Callable[..., Any]] | Any,
+        function_name: str,
+        test_name: str,
+    ) -> Callable[..., Any] | None:
+        candidates = [
+            function_name,
+            test_name,
+            function_name.casefold(),
+            test_name.casefold(),
+        ]
+
+        if isinstance(registry, Mapping):
+            for candidate in candidates:
+                function = registry.get(candidate)
+
+                if callable(function):
+                    return function
+
+            normalized_registry = {
+                str(name).casefold(): function
+                for name, function in registry.items()
+            }
+
+            for candidate in candidates:
+                function = normalized_registry.get(
+                    candidate.casefold()
+                )
+
+                if callable(function):
+                    return function
+
+            return None
+
+        for method_name in (
+            "get",
+            "resolve",
+            "get_test",
+            "get_function",
+        ):
+            method = getattr(
+                registry,
+                method_name,
+                None,
+            )
+
+            if not callable(method):
+                continue
+
+            for candidate in candidates:
+                try:
+                    function = method(candidate)
+                except Exception:
+                    continue
+
+                if callable(function):
+                    return function
+
+        return None
+
+    @staticmethod
+    def _step_value(
+        step: Any,
+        key: str,
+        default: Any = None,
+    ) -> Any:
+        if isinstance(step, Mapping):
+            return step.get(key, default)
+
+        return getattr(step, key, default)
+
+    @classmethod
+    def _step_name(cls, step: Any) -> str:
+        for key in (
+            "name",
+            "test_name",
+            "step_name",
+            "title",
+        ):
+            value = cls._step_value(
+                step,
+                key,
+                None,
+            )
+
+            if value:
+                return str(value).strip()
+
+        return "Unnamed Test"
+
+    @classmethod
+    def _step_function_name(cls, step: Any) -> str:
+        for key in (
+            "function",
+            "function_name",
+            "script",
+            "script_name",
+            "handler",
+        ):
+            value = cls._step_value(
+                step,
+                key,
+                None,
+            )
+
+            if value:
+                return str(value).strip()
+
+        return cls._step_name(step)
+
+    @classmethod
+    def _step_enabled(cls, step: Any) -> bool:
+        return cls._step_bool(
+            step,
+            "enabled",
+            True,
+        )
+
+    @classmethod
+    def _step_bool(
+        cls,
+        step: Any,
+        key: str,
+        default: bool,
+    ) -> bool:
+        value = cls._step_value(
+            step,
+            key,
+            default,
+        )
+
+        if isinstance(value, bool):
+            return value
+
+        if isinstance(value, (int, float)):
+            return bool(value)
+
+        return str(value).strip().casefold() in {
+            "1",
+            "true",
+            "yes",
+            "on",
+            "enabled",
+        }
+
+    @classmethod
+    def _step_int(
+        cls,
+        step: Any,
+        key: str,
+        default: int,
+    ) -> int:
+        value = cls._step_value(
+            step,
+            key,
+            default,
+        )
+
+        try:
+            return int(value)
+        except (TypeError, ValueError):
+            return int(default)
+
+    @classmethod
+    def _step_float(
+        cls,
+        step: Any,
+        key: str,
+        default: float,
+    ) -> float:
+        value = cls._step_value(
+            step,
+            key,
+            default,
+        )
+
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            return float(default)
+
+    @classmethod
+    def _step_parameters(
+        cls,
+        step: Any,
+    ) -> dict[str, Any]:
+        for key in (
+            "parameters",
+            "params",
+            "arguments",
+            "kwargs",
+        ):
+            value = cls._step_value(
+                step,
+                key,
+                None,
+            )
+
+            if isinstance(value, Mapping):
+                return dict(value)
+
+        return {}
+
+    def _notify(
+        self,
+        event_name: str,
+        payload: dict[str, Any],
+    ) -> None:
+        if self._event_callback is None:
+            return
+
+        try:
+            self._event_callback(
+                event_name,
+                payload,
+            )
+        except Exception:
+            pass

@@ -1,13 +1,15 @@
 {
-    "station_id": "ST-01",
+    "station_id": "ST-02",
     "station_name": "Production Station",
     "line_name": "Line 1",
     "target_cycle_time": 45,
     "operator_login_required": true,
     "allow_offline_mode": false,
-    "statistics_date": "2026-07-20",
-    "pass": 1,
-    "fail": 2,
-    "total": 3,
-    "yield": 33.33
+    "dut_count": 1,
+    "execution_mode": "PARALLEL",
+    "statistics_date": "2026-11-26",
+    "pass": 7,
+    "fail": 0,
+    "total": 7,
+    "yield": 100.0
 }

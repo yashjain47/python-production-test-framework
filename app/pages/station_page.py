@@ -20,6 +20,7 @@ class StationController:
         self.page.txt_station_name.setText(data.get("station_name", ""))
         self.page.txt_line_name.setText(data.get("line_name", ""))
         self.page.spin_cycle_time.setValue(data.get("target_cycle_time", "-"))
+        self.page.spin_dut_count.setValue(data.get("dut_count", 1))
         self.page.chk_operator_login.setChecked(data.get("operator_login_required", True))
         self.page.chk_offline_mode.setChecked(data.get("allow_offline_mode", False))
         self.status.show("Changes discarded.")
@@ -42,6 +43,7 @@ class StationController:
                 "station_name": self.page.txt_station_name.text(),
                 "line_name": self.page.txt_line_name.text(),
                 "target_cycle_time": self.page.spin_cycle_time.value(),
+                "dut_count": self.page.spin_dut_count.value(),
                 "operator_login_required": self.page.chk_operator_login.isChecked(),
                 "allow_offline_mode": self.page.chk_offline_mode.isChecked(),
             }
@@ -60,6 +62,7 @@ class StationController:
         self.page.txt_station_name.setText("Production Station")
         self.page.txt_line_name.setText("Line 1")
         self.page.spin_cycle_time.setValue(45)
+        self.page.spin_dut_count.setValue(1)
         self.page.chk_operator_login.setChecked(True)
         self.page.chk_offline_mode.setChecked(False)
 

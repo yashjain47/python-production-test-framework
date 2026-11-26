@@ -96,8 +96,6 @@ class SettingsWindow(QMainWindow):
             self.controllers[widget] = controller
             
 
-
-
     def current_controller(self):
 
         widget = self.stack_pages.currentWidget()
