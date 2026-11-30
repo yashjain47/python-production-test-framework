@@ -1,32 +1,20 @@
-from __future__ import annotations
-
+import time
 import inspect
 import threading
-import time
 from concurrent.futures import ThreadPoolExecutor, TimeoutError
 from typing import Any, Callable, Iterable, Mapping
 
-from backend.execution.context_models import OperatorContext
-from backend.execution.test_context import TestContext
-from backend.execution.test_result import TestResult, TestStatus
 from backend.models.dut import DUT
+from backend.logging.logger import log
 from backend.models.station import Station
+from backend.execution.test_context import TestContext
+from backend.execution.context_models import OperatorContext
+from backend.execution.test_result import TestResult, TestStatus
 
 
 class Executor:
-    def __init__(
-        self,
-        dut: DUT,
-        station: Station,
-        *,
-        operator: OperatorContext | None = None,
-        instruments: Any = None,
-        event_callback: Callable[
-            [str, dict[str, Any]],
-            None,
-        ]
-        | None = None,
-    ):
+    def __init__(self, dut: DUT, station: Station, *, operator: OperatorContext | None = None, instruments: Any = None, event_callback: Callable[[str, dict[str, Any]], None] | None ):
+        
         self.dut = dut
         self.station = station
         self.runtime = dut.runtime
@@ -54,22 +42,19 @@ class Executor:
         self._results: list[TestResult] = []
 
     @property
-    def slot_id(self) -> int:
+    def slot_id(self):
         return self.dut.slot_id
 
     @property
-    def running(self) -> bool:
+    def running(self):
         return self._running
 
     @property
-    def results(self) -> list[TestResult]:
+    def results(self):
         return list(self._results)
 
-    def execute_plan(
-        self,
-        steps: Iterable[Any],
-        registry: Mapping[str, Callable[..., Any]] | Any,
-    ) -> list[TestResult]:
+    def execute_plan(self, steps: Iterable[Any], registry: Mapping[str, Callable[..., Any]] | Any):
+        
         with self._execution_lock:
             if self._running:
                 raise RuntimeError(
@@ -101,6 +86,7 @@ class Executor:
                 if not self.check_pause():
                     break
 
+                
                 if not self._step_enabled(step):
                     skipped_result = TestResult(
                         test_name=self._step_name(step),
@@ -110,7 +96,19 @@ class Executor:
                     ).finish()
 
                     self._store_result(skipped_result)
+
+                    # Notify the UI/log pipeline of the skipped testcase.
+                    self._notify(
+                        "step_finished",
+                        {
+                            "slot_id": self.slot_id,
+                            "test_name": skipped_result.test_name,
+                            "result": skipped_result.to_dict(),
+                        },
+                    )
+
                     continue
+
 
                 result = self._execute_step(
                     step=step,
@@ -239,29 +237,36 @@ class Executor:
             self.dut.overall_result = TestStatus.PASS.value
             self.dut.progress = 100
 
-    def _execute_step(
-        self,
-        step: Any,
-        registry: Mapping[str, Callable[..., Any]] | Any,
-    ) -> TestResult:
-        test_name = self._step_name(step)
-        function_name = self._step_function_name(step)
+    def _execute_step(self, step: Any, registry: Mapping[str, Callable[..., Any]] | Any):
 
-        test_callable = self._find_callable(
-            registry=registry,
-            function_name=function_name,
-            test_name=test_name,
-        )
+        test_name = self._step_name(step)
+        function_name = self._step_function_name(step)        
+        
+        # -----------------------------------------
+        # Required instrument availability
+        # -----------------------------------------
+
+        required_instruments = self._step_value(step, "requires_instruments", [])
+
+        if isinstance(required_instruments, str):
+            required_instruments = [required_instruments]
+
+        missing_instruments = [instrument_name for instrument_name in required_instruments if not self.context.instruments.is_available(instrument_name)]
+
+        if missing_instruments:
+
+            message = ("Skipped because required instrument(s) are unavailable: " + ", ".join(missing_instruments))
+            log("WARNING", f"{test_name}: {message}")
+            return TestResult(test_name=test_name, test_result=TestStatus.SKIP.value, test_log=message, error_message="", extras={"missing_instruments": missing_instruments}, slot_id=self.slot_id).finish()
+            
+            
+            
+        test_callable = self._find_callable(registry=registry, function_name=function_name, test_name=test_name)
 
         if test_callable is None:
             return TestResult.error_result(
                 test_name=test_name,
-                error_message=(
-                    f"Test function '{function_name}' "
-                    "is not registered."
-                ),
-                slot_id=self.slot_id,
-            )
+                error_message=(f"Test function '{function_name}' is not registered."), slot_id=self.slot_id)
 
         delay_before = self._step_float(
             step,

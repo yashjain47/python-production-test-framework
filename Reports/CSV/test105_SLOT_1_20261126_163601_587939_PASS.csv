@@ -1,0 +1,18 @@
+﻿Serial Number,test105
+Slot,1
+Model,
+Batch,
+Operator,VVDN/11
+Station ID,ST-02
+Station Name,Production Station
+Result,PASS
+Start Time,2026-11-26 16:35:59.226209
+End Time,2026-11-26 16:36:01.587939
+Execution Time,00:00:02
+Software Version,1.0
+
+TestCase,Result,Reference,Actual,Output,Error,TestLogs,Attempt,Execution Time (s)
+Bluetooth,PASS,VVDN_LPPT,VVDN_LPPT 1-0,,,Bluetooth Test PASSED,1,0.0
+SLEEP_TEST,PASS,,,,,SLEEP Test PASSED,1,0.0
+LED_HALL_TEST,PASS,,,,,"LED Test PASSED
+Hall Test PASSED",1,0.0

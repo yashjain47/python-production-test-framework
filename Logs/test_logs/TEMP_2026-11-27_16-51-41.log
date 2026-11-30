@@ -1,0 +1,9 @@
+2026-11-27 16:51:42,354 | INFO | STATION ID : ST-02
+2026-11-27 16:51:42,358 | INFO | STATION NAME : Production Station
+2026-11-27 16:51:43,598 | INFO | Digital Multimeter: Ready - Gwenstek_DMM [GDM51130]
+2026-11-27 16:51:43,603 | INFO | Power Supply: Disabled -> Skipped (Ready)
+2026-11-27 16:51:43,606 | INFO | Relay: Disabled -> Skipped (Ready)
+2026-11-27 16:51:43,608 | INFO | Station : Configuration OK
+2026-11-27 16:51:43,612 | INFO | Folders : All Folders Available
+2026-11-27 16:51:43,614 | INFO | MES Server : Connected
+2026-11-27 16:51:43,617 | INFO | Instruments : Ready

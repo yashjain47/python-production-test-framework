@@ -1,0 +1,9 @@
+2026-11-27 16:29:04,645 | INFO | STATION ID : ST-02
+2026-11-27 16:29:04,645 | INFO | STATION NAME : Production Station
+2026-11-27 16:29:05,947 | ERROR | Digital Multimeter: Not Ready - DMM 'GDM51130' not found.
+2026-11-27 16:29:05,951 | INFO | Power Supply: Disabled -> Skipped (Ready)
+2026-11-27 16:29:05,957 | INFO | Relay: Disabled -> Skipped (Ready)
+2026-11-27 16:29:05,958 | INFO | Station : Configuration OK
+2026-11-27 16:29:05,958 | INFO | Folders : All Folders Available
+2026-11-27 16:29:05,968 | INFO | MES Server : Connected
+2026-11-27 16:29:05,968 | ERROR | Instruments : Not Ready: Digital Multimeter

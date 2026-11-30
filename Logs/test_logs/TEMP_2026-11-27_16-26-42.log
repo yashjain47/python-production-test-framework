@@ -1,0 +1,6 @@
+2026-11-27 16:26:42,833 | INFO | STATION ID : ST-02
+2026-11-27 16:26:42,833 | INFO | STATION NAME : Production Station
+2026-11-27 16:26:43,048 | INFO | Station : Configuration OK
+2026-11-27 16:26:43,054 | INFO | Folders : All Folders Available
+2026-11-27 16:26:43,054 | INFO | MES Server : Connected
+2026-11-27 16:26:43,064 | ERROR | Instruments : 'SystemStatusManager' object has no attribute 'configure_required'

@@ -1,21 +1,24 @@
-from __future__ import annotations
-
 from pathlib import Path
 from threading import RLock
 from typing import Any, Iterable
 
-from backend.config.config_manager import config_manager
-from backend.execution.context_models import OperatorContext
-from backend.execution.execution_engine import ExecutionEngine
-from backend.execution.plan_loader import PlanLoader
-from backend.execution.step_discovery import StepDiscovery
-from backend.logging.logger import get_logger, log
-from backend.managers.dut_manager import DUTManager
 from backend.models.dut import DUT
 from backend.models.station import Station
+from backend.managers.dut_manager import DUTManager
+from backend.report.report_models import ReportData
+from backend.execution.plan_loader import PlanLoader
 from backend.station.execution_mode import ExecutionMode
+from backend.report.report_manager import report_manager
+from backend.config.config_manager import config_manager
+from backend.execution.step_discovery import StepDiscovery
+from backend.logging.slot_log_manager import SlotLogManager
+from backend.execution.context_models import OperatorContext
+from backend.logging.logger import get_logger, log, TEST_DIR
+from backend.execution.execution_engine import ExecutionEngine
+
 from communication.signals import signals
 from instruments.common.instrument_manager import instrument_manager
+
 
 
 logger = get_logger(__name__)
@@ -26,31 +29,19 @@ class StationManager:
     Owns the production station, DUT slots and execution engine.
     """
 
-    def __init__(
-        self,
-        station: Station | None = None,
-        *,
-        plan_path: str | Path | None = None,
-    ):
+    def __init__(self, station: Station | None = None, *, plan_path: str | Path | None = None):
+        
         self._lock = RLock()
 
         if not config_manager.get("station"):
             config_manager.load()
 
-        self.station = (
-            station
-            if station is not None
-            else Station.from_config(
-                config_manager.station()
-            )
-        )
+        self.station = (station if station is not None else Station.from_config(config_manager.station()))
 
         if not self.station.duts:
             self.station.create_duts()
 
-        self.dut_manager = DUTManager(
-            self.station
-        )
+        self.dut_manager = DUTManager(self.station)
 
         self.plan_path = (
             Path(plan_path)
@@ -68,6 +59,7 @@ class StationManager:
         self.engine: ExecutionEngine | None = None
 
         self.operator = OperatorContext()
+        self.slot_log_manager = SlotLogManager(TEST_DIR)
 
         self._running = False
         self._selected_slots: list[int] = []
@@ -75,61 +67,37 @@ class StationManager:
         self._apply_runtime_configuration()
 
     @property
-    def running(self) -> bool:
+    def running(self):
         return self._running
 
     @property
-    def dut_count(self) -> int:
+    def dut_count(self):
         """Configured number of DUT slots at this station."""
         return self.station.dut_count
 
     @property
-    def execution_mode(self) -> ExecutionMode:
+    def execution_mode(self):
         return self.station.execution_mode
 
     @property
-    def slots(self) -> list[DUT]:
+    def slots(self):
         return self.dut_manager.all()
 
     @property
-    def selected_slots(self) -> list[int]:
+    def selected_slots(self):
         return list(self._selected_slots)
 
-    def slot(
-        self,
-        number: int,
-    ) -> DUT:
-        return self.dut_manager.get(
-            int(number)
-        )
 
-    def set_operator(
-        self,
-        operator_id: str,
-        operator_name: str = "",
-        role: str = "OPERATOR",
-    ) -> None:
-        self.operator.id = str(
-            operator_id or ""
-        ).strip()
+    def slot(self, number: int):
+        return self.dut_manager.get(int(number))
 
-        self.operator.name = str(
-            operator_name or ""
-        ).strip()
+    def set_operator(self, operator_id: str, operator_name: str = "", role: str = "OPERATOR"):
+        self.operator.id = str(operator_id or "").strip()
+        self.operator.name = str(operator_name or "").strip()
+        self.operator.role = str(role or "OPERATOR").strip().upper()
 
-        self.operator.role = str(
-            role or "OPERATOR"
-        ).strip().upper()
-
-    def set_dut_identity(
-        self,
-        slot_id: int,
-        serial: str,
-        *,
-        model: str = "",
-        batch: str = "",
-        mac: str = "",
-    ) -> DUT:
+    def set_dut_identity(self, slot_id: int, serial: str, *, model: str = "", batch: str = "", mac: str = ""):
+        
         dut = self.dut_manager.set_identity(
             slot_id=slot_id,
             serial=serial,
@@ -596,51 +564,231 @@ class StationManager:
             self.station.statistics_payload(),
         )
 
-    def _handle_event(
-        self,
-        event_name: str,
-        payload: dict[str, Any],
-    ) -> None:
-        event_payload = dict(payload)
 
-        slot_id = event_payload.get(
-            "slot_id"
+    def _write_testcase_logs(
+        self,
+        slot_id: int,
+        result: dict[str, Any],
+    ) -> None:
+        """
+        Forward testcase logs to:
+        1. Per-DUT live log viewer signal
+        2. Per-DUT persistent log file
+
+        This method is called from execution events.
+        """
+
+        if not isinstance(result, dict):
+            return
+
+        slot_id = int(slot_id)
+
+        try:
+            dut = self.slot(slot_id)
+            serial = dut.serial or ""
+        except (TypeError, ValueError, IndexError):
+            serial = ""
+
+        test_name = str(
+            result.get("test_name", "TEST")
         )
 
-        if slot_id is not None:
-            event_payload.setdefault(
-                "slot",
-                slot_id,
+        test_status = str(
+            result.get("test_result", "UNKNOWN")
+        ).upper()
+
+        attempt = int(
+            result.get("attempt", 1) or 1
+        )
+
+        test_logs = result.get("test_log") or []
+
+        if isinstance(test_logs, str):
+            test_logs = [test_logs]
+
+        # Every testcase-generated message.
+        for message in test_logs:
+            message = str(message)
+
+            self.slot_log_manager.write(
+                slot_id=slot_id,
+                serial=serial,
+                test_name=test_name,
+                attempt=attempt,
+                level="INFO",
+                message=message,
             )
 
-        if event_name == "engine_started":
-            signals.engine_started.emit(
-                event_payload
-            )
-
-        elif event_name == "engine_finished":
-            signals.engine_finished.emit(
-                event_payload
-            )
-
-        elif event_name == "execution_started":
-            signals.test_started.emit(
-                event_payload
-            )
-
-            signals.status.emit(
+            signals.slot_log.emit(
                 {
-                    "slot": slot_id,
-                    "status": "RUNNING",
+                    "slot_id": slot_id,
+                    "serial": serial,
+                    "test_name": test_name,
+                    "attempt": attempt,
+                    "level": "INFO",
+                    "message": (
+                        f"{test_name} | "
+                        f"Attempt {attempt} | "
+                        f"{message}"
+                    ),
                 }
             )
 
+        # Log actual/reference values if provided.
+        actual_value = result.get("actual_value")
+        reference_value = result.get("reference_value")
+
+        if actual_value is not None:
+            self._emit_testcase_log(
+                slot_id=slot_id,
+                serial=serial,
+                test_name=test_name,
+                attempt=attempt,
+                level="INFO",
+                message=f"Actual value: {actual_value}",
+            )
+
+        if reference_value is not None:
+            self._emit_testcase_log(
+                slot_id=slot_id,
+                serial=serial,
+                test_name=test_name,
+                attempt=attempt,
+                level="INFO",
+                message=f"Reference value: {reference_value}",
+            )
+
+        # Error message should be visible even if the testcase
+        # did not add it to test_log.
+        error_message = result.get("error_message")
+
+        if error_message:
+            self._emit_testcase_log(
+                slot_id=slot_id,
+                serial=serial,
+                test_name=test_name,
+                attempt=attempt,
+                level="ERROR",
+                message=str(error_message),
+            )
+
+        # Always write a final result summary for this attempt.
+        self._emit_testcase_log(
+            slot_id=slot_id,
+            serial=serial,
+            test_name=test_name,
+            attempt=attempt,
+            level=test_status,
+            message=f"Test result: {test_status}",
+        )
+
+    def _emit_testcase_log(
+        self,
+        *,
+        slot_id: int,
+        serial: str,
+        test_name: str,
+        attempt: int,
+        level: str,
+        message: str,
+    ) -> None:
+        """
+        Write one testcase message to the per-DUT file
+        and emit it to the per-DUT live log viewer.
+        """
+
+        self.slot_log_manager.write(
+            slot_id=slot_id,
+            serial=serial,
+            test_name=test_name,
+            attempt=attempt,
+            level=level,
+            message=message,
+        )
+
+        signals.slot_log.emit(
+            {
+                "slot_id": slot_id,
+                "serial": serial,
+                "test_name": test_name,
+                "attempt": attempt,
+                "level": level,
+                "message": (
+                    f"{test_name} | "
+                    f"Attempt {attempt} | "
+                    f"{message}"
+                ),
+            }
+        )
+
+    
+    def _generate_dut_report(self, slot_id: int):
+        """
+        Generate reports for one completed DUT.
+
+        Report errors must not interrupt the test execution
+        or station event processing.
+        """
+
+        try:
+
+            dut = self.slot(slot_id)
+
+            runtime = dut.runtime
+
+            report = ReportData(
+                station_id=str(config_manager.station_id()), 
+                station_name=str(config_manager.station_name()),
+                operator_id=str(getattr(self.operator, "id", "",) or ""),
+                serial_number=dut.serial,
+                model=dut.model,
+                batch=dut.batch,
+
+                overall_result=str(dut.overall_result or dut.status or "UNKNOWN"),
+
+                start_time=runtime.start_time,
+                end_time=runtime.end_time,
+                execution_time=runtime.execution_time,
+
+                test_results=list(dut.results),
+                slot_id=dut.slot_id,
+            )
+
+            generated = report_manager.generate(report)
+
+            if generated:
+                log("INFO", f"DUT {slot_id}: {len(generated)} report file(s) generated.")
+
+        except Exception as error:
+            log("ERROR", f"DUT {slot_id}: Report generation failed: {error}")
+
+    
+    
+    def _handle_event(self, event_name: str, payload: dict[str, Any],):
+        event_payload = dict(payload)
+
+        slot_id = event_payload.get("slot_id")
+
+        if slot_id is not None:
+            event_payload.setdefault("slot", slot_id)
+
+        if event_name == "engine_started":
+            signals.engine_started.emit(event_payload)
+
+        elif event_name == "engine_finished":
+            signals.engine_finished.emit(event_payload)
+
+        elif event_name == "execution_started":
+            signals.test_started.emit(event_payload)
+            signals.status.emit({"slot": slot_id, "status": "RUNNING"})
+
         elif event_name == "execution_finished":
             
+            if slot_id is not None:
+                self._generate_dut_report(int(slot_id))
+                
             signals.test_finished.emit(event_payload)
-            
             signals.execution_finished.emit(event_payload)
-
             signals.final_status.emit(
                 {
                     "slot": slot_id,
@@ -654,15 +802,7 @@ class StationManager:
                 }
             )
 
-            signals.runtime.emit(
-                {
-                    "slot": slot_id,
-                    "runtime": event_payload.get(
-                        "execution_time",
-                        "",
-                    ),
-                }
-            )
+            signals.runtime.emit({"slot": slot_id, "runtime": event_payload.get("execution_time", "")})
 
         elif event_name == "step_started":
             signals.step_started.emit(event_payload)
@@ -672,64 +812,63 @@ class StationManager:
             signals.step_attempt.emit(event_payload)
 
         elif event_name == "step_attempt_finished":
+            # Log each attempt independently, including retries.
+            result = event_payload.get("result")
+
+            if isinstance(result, dict):
+                self._write_testcase_logs(slot_id=slot_id, result=result)
+
             signals.step_attempt_finished.emit(event_payload)
 
+        
         elif event_name == "step_finished":
-            signals.step_finished.emit(event_payload)
             result = event_payload.get("result")
+
+            # SKIP results may not have an attempt event.
+            if (
+                isinstance(result, dict)
+                and str(
+                    result.get("test_result", "")
+                ).upper() == "SKIP"
+            ):
+                self._write_testcase_logs(
+                    slot_id=slot_id,
+                    result=result,
+                )
+
+            signals.step_finished.emit(
+                event_payload
+            )
 
             if result is not None:
                 signals.test_result.emit(
                     result
                 )
 
+
         elif event_name == "progress":
-            signals.progress.emit(
-                event_payload
-            )
+            signals.progress.emit(event_payload)
 
         elif event_name == "execution_paused":
-            signals.execution_paused.emit(
-                event_payload
-            )
+            signals.execution_paused.emit(event_payload)
 
         elif event_name == "execution_resumed":
-            signals.execution_resumed.emit(
-                event_payload
-            )
+            signals.execution_resumed.emit(event_payload)
 
         elif event_name == "execution_stop_requested":
-            signals.execution_stop_requested.emit(
-                event_payload
-            )
+            signals.execution_stop_requested.emit(event_payload)
 
         elif event_name == "execution_abort_requested":
-            signals.execution_abort_requested.emit(
-                event_payload
-            )
+            signals.execution_abort_requested.emit(event_payload)
 
-        elif event_name in {
-            "slot_error",
-            "execution_error",
-        }:
-            error = str(
-                event_payload.get(
-                    "error",
-                    "Unknown execution error.",
-                )
-            )
+        elif event_name in {"slot_error", "execution_error"}:
+            error = str(event_payload.get("error", "Unknown execution error."))
 
             logger.error(error)
             log("ERROR", error)
 
             signals.error.emit(error)
-
-            signals.status.emit(
-                {
-                    "slot": slot_id,
-                    "status": "ERROR",
-                }
-            )
+            signals.status.emit({"slot": slot_id, "status": "ERROR"})
 
     @staticmethod
     def _dut_payload(

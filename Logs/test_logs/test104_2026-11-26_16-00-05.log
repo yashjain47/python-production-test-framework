@@ -1,0 +1,25 @@
+2026-11-26 16:00:06,087 | INFO | STATION ID : ST-02
+2026-11-26 16:00:06,087 | INFO | STATION NAME : Production Station
+2026-11-26 16:00:06,213 | INFO | Station : Configuration OK
+2026-11-26 16:00:06,217 | INFO | Folders : All Folders Available
+2026-11-26 16:00:06,221 | INFO | MES Server : Connected
+2026-11-26 16:00:06,222 | INFO | Instruments : Ready
+2026-11-26 16:00:10,411 | INFO | Operator Details : Yashh vvdn/1
+2026-11-26 16:00:10,412 | INFO | STATE : IDLE → OPERATOR_READY
+2026-11-26 16:00:13,749 | INFO | STATE : OPERATOR_READY → DUT_READY
+2026-11-26 16:00:13,765 | INFO | DUT 1 Serial Number : test103
+2026-11-26 16:00:13,765 | INFO | Starting Test
+2026-11-26 16:00:13,776 | INFO | All instruments connected
+2026-11-26 16:00:13,781 | INFO | STATE : DUT_READY → RUNNING
+2026-11-26 16:00:16,529 | INFO | station.json updated successfully.
+2026-11-26 16:00:16,589 | INFO | Test Finished
+2026-11-26 16:00:16,605 | INFO | STATE : RUNNING → FINISHED
+2026-11-26 16:00:35,217 | INFO | DUT 1 reset successfully.
+2026-11-26 16:00:37,632 | INFO | STATE : FINISHED → DUT_READY
+2026-11-26 16:00:37,650 | INFO | DUT 1 Serial Number : test104
+2026-11-26 16:00:37,650 | INFO | Starting Test
+2026-11-26 16:00:37,667 | INFO | All instruments connected
+2026-11-26 16:00:37,667 | INFO | STATE : DUT_READY → RUNNING
+2026-11-26 16:00:42,228 | INFO | station.json updated successfully.
+2026-11-26 16:00:42,271 | INFO | Test Finished
+2026-11-26 16:00:42,283 | INFO | STATE : RUNNING → FINISHED

@@ -146,7 +146,7 @@ class MainWindow(QMainWindow):
         self.init_signals()
 
         # Startup
-        QTimer.singleShot(100, self.startup.start,)
+        QTimer.singleShot(100, self.startup.start)
 
         # Clock
         self.clock_timer = QTimer(self)

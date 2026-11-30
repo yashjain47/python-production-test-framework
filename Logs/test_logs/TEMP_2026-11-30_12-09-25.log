@@ -1,0 +1,9 @@
+2026-11-30 12:09:26,285 | INFO | STATION ID : ST-02
+2026-11-30 12:09:26,285 | INFO | STATION NAME : Production Station
+2026-11-30 12:09:26,441 | INFO | Digital Multimeter: Disabled -> Skipped (Ready)
+2026-11-30 12:09:26,441 | INFO | Power Supply: Disabled -> Skipped (Ready)
+2026-11-30 12:09:26,451 | INFO | Relay: Disabled -> Skipped (Ready)
+2026-11-30 12:09:26,451 | INFO | Station : Configuration OK
+2026-11-30 12:09:26,456 | INFO | Folders : All Folders Available
+2026-11-30 12:09:26,460 | ERROR | MES Server : Disconnected
+2026-11-30 12:09:26,463 | INFO | Instruments : Ready

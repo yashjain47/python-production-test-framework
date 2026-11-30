@@ -302,7 +302,12 @@ class ConfigManager:
         return self.instruments()["instruments"]
 
 
+    # SERVER KEYS
+    def server_url(self):
+        return self.server()["url"]
 
+    def server_timeout(self):
+        return self.server()["timeout"]
 
 
 

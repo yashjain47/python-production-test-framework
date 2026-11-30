@@ -37,7 +37,6 @@ class StationMenu(QMenu):
         layout.addWidget(id_label,0,1)
 
 
-
         # STATION NAME
         layout.addWidget(QLabel("Station Name"),1,0)
         id_label2 = QLabel(station["station_name"])

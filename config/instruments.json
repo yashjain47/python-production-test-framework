@@ -2,37 +2,28 @@
     "connection_timeout": 10,
     "measurement_timeout": 15,
     "reconnect_count": 3,
-    
     "auto_connect_instruments": true,
-
     "instruments": [
         {
             "instrument": "Power Supply",
-            "driver": "SiglentSPD3303",
-            "resource": "USB0::0xF4EC::0xEE38::SPD3XCAD7R2286::INSTR",
-            "status": "Disconnected",
-            "simulation": false
+            "driver": "Owon_PS",
+            "resource": "OWONPS1330",
+            "status": "Skipped (Ready)",
+            "enabled": false
         },
         {
             "instrument": "Digital Multimeter",
-            "driver": "KeithleyDMM6500",
-            "resource": "USB0::0x05E6::0x6500::1234567::INSTR",
-            "status": "Disconnected",
-            "simulation": false
-        },
-        {
-            "instrument": "LED Analyzer",
-            "driver": "EverFine",
-            "resource": "COM3",
-            "status": "Disconnected",
-            "simulation": false
+            "driver": "Gwenstek_DMM",
+            "resource": "GDM51130",
+            "status": "Skipped (Ready)",
+            "enabled": false
         },
         {
             "instrument": "Relay",
             "driver": "Modbus",
-            "resource": "COM3",
-            "status": "Disconnected",
-            "simulation": false
+            "resource": "relay_id",
+            "status": "Skipped (Ready)",
+            "enabled": false
         }
     ]
 }

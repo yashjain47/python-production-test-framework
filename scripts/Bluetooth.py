@@ -1,6 +1,7 @@
-from app.messagebox import MessageBox
 from backend.logging.logger import *
+from app.messagebox import MessageBox
 from backend.models.test_result import TestResult, TestStatus
+
 
 def Bluetooth(context):
 
@@ -25,6 +26,7 @@ def Bluetooth(context):
         result.add_log("Bluetooth Test FAILED")
 
     result.extras['Bluetooth_version'] = "3.5"
+
 
     # MANDATORY
     context.executor.check_pause()

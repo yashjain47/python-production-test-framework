@@ -1,0 +1,19 @@
+2026-11-26 16:35:52,676 | INFO | STATION ID : ST-02
+2026-11-26 16:35:52,676 | INFO | STATION NAME : Production Station
+2026-11-26 16:35:52,849 | INFO | Station : Configuration OK
+2026-11-26 16:35:52,849 | INFO | Folders : All Folders Available
+2026-11-26 16:35:52,861 | INFO | MES Server : Connected
+2026-11-26 16:35:52,869 | INFO | Instruments : Ready
+2026-11-26 16:35:57,189 | INFO | Operator Details : Yash vvdn/11
+2026-11-26 16:35:57,205 | INFO | STATE : IDLE → OPERATOR_READY
+2026-11-26 16:35:59,178 | INFO | STATE : OPERATOR_READY → DUT_READY
+2026-11-26 16:35:59,178 | INFO | DUT 1 Serial Number : test105
+2026-11-26 16:35:59,192 | INFO | Starting Test
+2026-11-26 16:35:59,196 | INFO | All instruments connected
+2026-11-26 16:35:59,201 | INFO | STATE : DUT_READY → RUNNING
+2026-11-26 16:36:01,639 | INFO | Report generated: C:\Users\VVDN\Pictures\YASH\Production_test_system\Reports\CSV\test105_SLOT_1_20261126_163601_587939_PASS.csv
+2026-11-26 16:36:01,648 | INFO | Report generated: C:\Users\VVDN\Pictures\YASH\Production_test_system\Reports\excel\test105_SLOT_1_20261126_163601_594010_PASS.xlsx
+2026-11-26 16:36:01,648 | INFO | DUT 1: 2 report file(s) generated.
+2026-11-26 16:36:01,651 | INFO | station.json updated successfully.
+2026-11-26 16:36:01,677 | INFO | Test Finished
+2026-11-26 16:36:01,677 | INFO | STATE : RUNNING → FINISHED

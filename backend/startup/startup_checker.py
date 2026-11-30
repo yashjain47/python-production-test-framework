@@ -1,7 +1,4 @@
-from backend.health.folder_check import FolderCheck
-from backend.health.server_check import ServerCheck
-from backend.health.station_check import StationCheck
-from backend.health.instrument_check import InstrumentCheck
+from backend.health.health_check import FolderCheck, ServerCheck, StationCheck, InstrumentCheck
 
 
 class StartupChecker:
@@ -20,8 +17,7 @@ class StartupChecker:
     def run(self):
 
         results = []
-        for check in self.checks:
-
+        for check in self.checks:            
             results.append(check.run())
 
         return results

@@ -1,0 +1,21 @@
+2026-11-27 17:58:16,590 | INFO | STATION ID : ST-02
+2026-11-27 17:58:16,590 | INFO | STATION NAME : Production Station
+2026-11-27 17:58:19,875 | INFO | 
+Pinging 172.17.192.237 with 32 bytes of data:
+Reply from 172.17.192.237: bytes=32 time=6ms TTL=63
+Reply from 172.17.192.237: bytes=32 time=16ms TTL=63
+Reply from 172.17.192.237: bytes=32 time=3ms TTL=63
+Reply from 172.17.192.237: bytes=32 time=14ms TTL=63
+
+Ping statistics for 172.17.192.237:
+    Packets: Sent = 4, Received = 4, Lost = 0 (0% loss),
+Approximate round trip times in milli-seconds:
+    Minimum = 3ms, Maximum = 16ms, Average = 9ms
+
+2026-11-27 17:58:19,891 | INFO | Digital Multimeter: Disabled -> Skipped (Ready)
+2026-11-27 17:58:19,895 | INFO | Power Supply: Disabled -> Skipped (Ready)
+2026-11-27 17:58:19,898 | INFO | Relay: Disabled -> Skipped (Ready)
+2026-11-27 17:58:19,902 | INFO | Station : Configuration OK
+2026-11-27 17:58:19,902 | INFO | Folders : All Folders Available
+2026-11-27 17:58:19,907 | INFO | MES Server : Connected
+2026-11-27 17:58:19,907 | INFO | Instruments : Ready
